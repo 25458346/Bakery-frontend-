@@ -25,8 +25,8 @@ router.get('/daily', authenticateToken, async (req, res) => {
          COUNT(*) as total_transactions,
          SUM(total_amount) as total_sales,
          AVG(total_amount) as avg_transaction
-       FROM sales
-       WHERE location_id = $1 AND DATE(sale_date) = $2`,
+        FROM sales
+        WHERE location_id = $1 AND DATE(sale_date) = $2 AND (status IS NULL OR status <> 'voided')`,
       [locationId, date]
     );
 
@@ -38,8 +38,8 @@ router.get('/daily', authenticateToken, async (req, res) => {
        FROM sale_items si
        JOIN sales s ON si.sale_id = s.id
        JOIN products p ON si.product_id = p.id
-       WHERE s.location_id = $1 AND DATE(s.sale_date) = $2
-       GROUP BY p.id, p.name, p.unit
+        WHERE s.location_id = $1 AND DATE(s.sale_date) = $2 AND (s.status IS NULL OR s.status <> 'voided')
+        GROUP BY p.id, p.name, p.unit
        ORDER BY revenue DESC
        LIMIT 10`,
       [locationId, date]
@@ -61,9 +61,9 @@ router.get('/daily', authenticateToken, async (req, res) => {
          payment_method,
          COUNT(*) as count,
          SUM(total_amount) as total
-       FROM sales
-       WHERE location_id = $1 AND DATE(sale_date) = $2
-       GROUP BY payment_method`,
+        FROM sales
+        WHERE location_id = $1 AND DATE(sale_date) = $2 AND (status IS NULL OR status <> 'voided')
+        GROUP BY payment_method`,
       [locationId, date]
     );
 
@@ -122,17 +122,17 @@ router.get('/weekly', authenticateToken, async (req, res) => {
          COUNT(*) as transactions,
          SUM(total_amount) as total_sales
        FROM sales
-       WHERE location_id = $1 AND DATE(sale_date) BETWEEN $2 AND $3
-       GROUP BY DATE(sale_date)
+        WHERE location_id = $1 AND DATE(sale_date) BETWEEN $2 AND $3 AND (status IS NULL OR status <> 'voided')
+        GROUP BY DATE(sale_date)
        ORDER BY date`,
       [locationId, startDate, endDate]
     );
 
     // Total sales and expenses
     const totalsResult = await query(
-      `SELECT 
-         (SELECT COALESCE(SUM(total_amount), 0) FROM sales 
-          WHERE location_id = $1 AND DATE(sale_date) BETWEEN $2 AND $3) as total_sales,
+       `SELECT 
+          (SELECT COALESCE(SUM(total_amount), 0) FROM sales 
+           WHERE location_id = $1 AND DATE(sale_date) BETWEEN $2 AND $3 AND (status IS NULL OR status <> 'voided')) as total_sales,
          (SELECT COALESCE(SUM(amount), 0) FROM expenses 
           WHERE location_id = $1 AND expense_date BETWEEN $2 AND $3) as total_expenses`,
       [locationId, startDate, endDate]
@@ -173,7 +173,7 @@ router.get('/weekly', authenticateToken, async (req, res) => {
     const paymentMethodsResult = await query(
       `SELECT payment_method, COUNT(*) as count, SUM(total_amount) as total
        FROM sales
-       WHERE location_id = $1 AND DATE(sale_date) BETWEEN $2 AND $3
+       WHERE location_id = $1 AND DATE(sale_date) BETWEEN $2 AND $3 AND (status IS NULL OR status <> 'voided')
        GROUP BY payment_method
        ORDER BY total DESC`,
       [locationId, startDate, endDate]
@@ -269,9 +269,10 @@ router.get('/monthly', authenticateToken, async (req, res) => {
          SUM(total_amount) as total_sales,
          AVG(total_amount) as avg_transaction
        FROM sales
-       WHERE location_id = $1 
-         AND EXTRACT(YEAR FROM sale_date) = $2
-         AND EXTRACT(MONTH FROM sale_date) = $3`,
+        WHERE location_id = $1 
+          AND EXTRACT(YEAR FROM sale_date) = $2
+          AND EXTRACT(MONTH FROM sale_date) = $3
+          AND (status IS NULL OR status <> 'voided')`,
       [locationId, year, month]
     );
 

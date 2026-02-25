@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react';
 import api from '../../api/axios';
-import { useBranch } from '../../context/BranchContext';
 import { Plus, Edit, Trash2, TrendingDown, DollarSign, Calendar } from 'lucide-react';
 import { enqueueOperation } from '../../utils/offlineQueue';
 
 export default function ExpensesPage() {
-  const { selectedLocationId } = useBranch();
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -15,13 +13,12 @@ export default function ExpensesPage() {
     category: '',
     description: '',
     amount: '',
-    expense_date: new Date().toISOString().split('T')[0],
-    location_id: ''
+    expense_date: new Date().toISOString().split('T')[0]
   });
 
   useEffect(() => {
     fetchExpenses();
-  }, [selectedLocationId]);
+  }, []);
 
   const fetchExpenses = async () => {
     try {
@@ -49,8 +46,7 @@ export default function ExpensesPage() {
         category: '',
         description: '',
         amount: '',
-        expense_date: new Date().toISOString().split('T')[0],
-        location_id: ''
+        expense_date: new Date().toISOString().split('T')[0]
       });
     } catch (err) {
       if (!editingExpense && !err.response) {
@@ -101,8 +97,7 @@ export default function ExpensesPage() {
               category: '',
               description: '',
               amount: '',
-              expense_date: new Date().toISOString().split('T')[0],
-              location_id: ''
+              expense_date: new Date().toISOString().split('T')[0]
             });
             setShowForm(true);
           }}
@@ -154,7 +149,7 @@ export default function ExpensesPage() {
                   <th>Category</th>
                   <th>Description</th>
                   <th>Amount</th>
-                  <th>Location</th>
+                  <th>Branch</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -174,7 +169,7 @@ export default function ExpensesPage() {
                         ${Number(expense.amount).toFixed(2)}
                       </span>
                     </td>
-                    <td>{expense.location_id}</td>
+                    <td>Main Branch</td>
                     <td>
                       <button 
                         className="btn btn-sm btn-outline-primary me-2"
@@ -184,8 +179,7 @@ export default function ExpensesPage() {
                             category: expense.category,
                             description: expense.description,
                             amount: expense.amount,
-                            expense_date: expense.expense_date,
-                            location_id: expense.location_id
+                            expense_date: expense.expense_date
                           });
                           setShowForm(true);
                         }}
@@ -212,7 +206,7 @@ export default function ExpensesPage() {
           <div className="modal-content" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h3>{editingExpense ? 'Edit Expense' : 'Add New Expense'}</h3>
-              <button className="close-btn" onClick={() => setShowForm(false)}>×</button>
+              <button className="close-btn" onClick={() => setShowForm(false)} aria-label="Close">×</button>
             </div>
             <form onSubmit={handleSubmit} className="modal-body">
               <div className="mb-3">
@@ -253,26 +247,15 @@ export default function ExpensesPage() {
                 />
               </div>
               
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Date *</label>
-                  <input
-                    type="date"
-                    className="form-control"
-                    value={formData.expense_date}
-                    onChange={(e) => setFormData({...formData, expense_date: e.target.value})}
-                    required
-                  />
-                </div>
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Location ID</label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    value={formData.location_id}
-                    onChange={(e) => setFormData({...formData, location_id: e.target.value})}
-                  />
-                </div>
+              <div className="mb-3">
+                <label className="form-label">Date *</label>
+                <input
+                  type="date"
+                  className="form-control"
+                  value={formData.expense_date}
+                  onChange={(e) => setFormData({...formData, expense_date: e.target.value})}
+                  required
+                />
               </div>
               
               <div className="modal-footer">

@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../api/axios';
 import { useBranch } from '../../context/BranchContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
 import { Download, TrendingUp, TrendingDown, DollarSign, ShoppingCart } from 'lucide-react';
+
+const formatETB = (value) => `ETB ${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function ReportsPage() {
   const { selectedLocationId } = useBranch();
@@ -13,11 +15,7 @@ export default function ReportsPage() {
     endDate: new Date().toISOString().split('T')[0]
   });
 
-  useEffect(() => {
-    fetchReports();
-  }, [dateRange, selectedLocationId]);
-
-  const fetchReports = async () => {
+  const fetchReports = useCallback(async () => {
     try {
       setLoading(true);
       // Using the weekly report endpoint as the base since it covers a date range
@@ -29,28 +27,35 @@ export default function ReportsPage() {
         daily_sales: response.data.sales_by_day,
         sales_by_category: response.data.sales_by_category || [],
         top_products: response.data.top_products || [],
-        payment_methods: response.data.payment_methods || []
+        payment_methods: response.data.payment_methods || [],
+        expenses_by_category: response.data.expenses_by_category || []
       });
     } catch (err) {
       console.error('Failed to fetch reports:', err);
       // Fallback to static data to avoid crashes
-      setReportData({
+        setReportData({
         summary: { total_sales: 0, total_expenses: 0, net_profit: 0, avg_transaction: 0 },
         daily_sales: [],
         sales_by_category: [],
         top_products: [],
-        payment_methods: []
+        payment_methods: [],
+        expenses_by_category: []
       });
     } finally {
       setLoading(false);
     }
-  };
+  }, [dateRange.endDate, dateRange.startDate]);
+
+  useEffect(() => {
+    fetchReports();
+  }, [fetchReports, selectedLocationId]);
 
   const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8'];
   
   const salesByCategory = reportData?.sales_by_category || [];
   const dailySales = reportData?.daily_sales || [];
   const paymentMethods = reportData?.payment_methods || [];
+  const expensesByCategory = reportData?.expenses_by_category || [];
 
 
   const exportWeeklyCsv = async () => {
@@ -74,28 +79,28 @@ export default function ReportsPage() {
   const stats = [
     {
       title: 'Total Sales',
-      value: `$${reportData?.summary?.total_sales?.toFixed(2) || '0.00'}`,
+      value: formatETB(reportData?.summary?.total_sales),
       icon: DollarSign,
       color: 'var(--success)',
       change: '+12.5%'
     },
     {
       title: 'Total Expenses',
-      value: `$${reportData?.summary?.total_expenses?.toFixed(2) || '0.00'}`,
+      value: formatETB(reportData?.summary?.total_expenses),
       icon: TrendingDown,
       color: 'var(--danger)',
       change: '-3.2%'
     },
     {
       title: 'Net Profit',
-      value: `$${reportData?.summary?.net_profit?.toFixed(2) || '0.00'}`,
+      value: formatETB(reportData?.summary?.net_profit),
       icon: TrendingUp,
       color: 'var(--primary)',
       change: '+18.7%'
     },
     {
       title: 'Avg. Transaction',
-      value: `$${reportData?.summary?.avg_transaction?.toFixed(2) || '0.00'}`,
+      value: formatETB(reportData?.summary?.avg_transaction),
       icon: ShoppingCart,
       color: 'var(--info)',
       change: '+5.1%'
@@ -165,7 +170,7 @@ export default function ReportsPage() {
                 />
                 <YAxis />
                 <Tooltip 
-                  formatter={(value) => [`$${Number(value).toFixed(2)}`, 'Sales']}
+                  formatter={(value) => [formatETB(value), 'Sales']}
                   labelFormatter={(date) => new Date(date).toLocaleDateString()}
                 />
                 <Legend />
@@ -204,7 +209,7 @@ export default function ReportsPage() {
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => `$${Number(value).toFixed(2)}`} />
+                  <Tooltip formatter={(value) => formatETB(value)} />
                   <Legend />
                 </PieChart>
               ) : (
@@ -228,7 +233,7 @@ export default function ReportsPage() {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="name" />
                 <YAxis />
-                <Tooltip formatter={(value) => [`$${Number(value).toFixed(2)}`, 'Revenue']} />
+                <Tooltip formatter={(value) => [formatETB(value), 'Revenue']} />
                 <Legend />
                 <Bar dataKey="revenue" fill="var(--success)" name="Revenue" />
               </BarChart>
@@ -248,13 +253,48 @@ export default function ReportsPage() {
                     <div className="payment-method-label">{method.payment_method}</div>
                     <div className="payment-method-stats">
                       <span className="payment-count badge badge-primary">{method.count} transactions</span>
-                      <span className="payment-amount">${Number(method.total).toFixed(2)}</span>
+                      <span className="payment-amount">{formatETB(method.total)}</span>
                     </div>
                   </div>
                 )) :
                 <p className="text-muted">No payment method data available</p>
               }
             </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <h3>Expenses by Category</h3>
+          </div>
+          <div className="card-body">
+            <ResponsiveContainer width="100%" height={300}>
+              {expensesByCategory.length > 0 ? (
+                <PieChart>
+                  <Pie
+                    data={expensesByCategory}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="total"
+                    nameKey="category"
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  >
+                    {expensesByCategory.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => formatETB(value)} />
+                  <Legend />
+                </PieChart>
+              ) : (
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 300 }}>
+                  <p className="text-muted">No expenses by category data available</p>
+                </div>
+              )}
+            </ResponsiveContainer>
           </div>
         </div>
       </div>

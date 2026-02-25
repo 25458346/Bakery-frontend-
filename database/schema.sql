@@ -84,7 +84,11 @@ CREATE TABLE IF NOT EXISTS sales (
     total_amount DECIMAL(10, 2) NOT NULL,
     payment_method VARCHAR(20) DEFAULT 'cash',
     sale_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    receipt_number VARCHAR(50) UNIQUE
+    receipt_number VARCHAR(50) UNIQUE,
+    status VARCHAR(20) DEFAULT 'completed' CHECK (status IN ('completed', 'voided')),
+    voided_by INTEGER REFERENCES users(id),
+    voided_at TIMESTAMP,
+    void_reason TEXT
 );
 
 -- Sale items
@@ -160,14 +164,14 @@ CREATE TABLE IF NOT EXISTS sync_queue (
 );
 
 -- Indexes for performance
-CREATE INDEX idx_inventory_product_location ON inventory(product_id, location_id);
-CREATE INDEX idx_sales_date ON sales(sale_date);
-CREATE INDEX idx_sales_location ON sales(location_id);
-CREATE INDEX idx_expenses_date ON expenses(expense_date);
-CREATE INDEX idx_activity_log_user ON activity_log(user_id);
-CREATE INDEX idx_notifications_user ON notifications(user_id, is_read);
-CREATE INDEX idx_batch_items_batch ON batch_items(batch_id);
-CREATE INDEX idx_sale_items_sale ON sale_items(sale_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_product_location ON inventory(product_id, location_id);
+CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(sale_date);
+CREATE INDEX IF NOT EXISTS idx_sales_location ON sales(location_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date);
+CREATE INDEX IF NOT EXISTS idx_activity_log_user ON activity_log(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_batch_items_batch ON batch_items(batch_id);
+CREATE INDEX IF NOT EXISTS idx_sale_items_sale ON sale_items(sale_id);
 
 -- Insert default admin user (password: admin123)
 INSERT INTO users (username, email, password_hash, role) 
@@ -254,3 +258,75 @@ ALTER TABLE kpi_events ADD COLUMN IF NOT EXISTS duration_ms INTEGER;
 CREATE INDEX IF NOT EXISTS idx_user_locations_user ON user_locations(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_locations_location ON user_locations(location_id);
 CREATE INDEX IF NOT EXISTS idx_kpi_events_metric_key ON kpi_events(metric_key, created_at);
+
+-- Role catalog (custom role names mapped to canonical templates)
+CREATE TABLE IF NOT EXISTS roles (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(80) NOT NULL UNIQUE,
+    template_key VARCHAR(20) NOT NULL CHECK (template_key IN ('admin', 'manager', 'cashier')),
+    is_system BOOLEAN NOT NULL DEFAULT false,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_by INTEGER REFERENCES users(id),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS role_id INTEGER REFERENCES roles(id);
+
+INSERT INTO roles (name, template_key, is_system, is_active)
+VALUES
+    ('Administrator', 'admin', true, true),
+    ('Manager', 'manager', true, true),
+    ('Cashier', 'cashier', true, true)
+ON CONFLICT (name) DO UPDATE SET
+    template_key = EXCLUDED.template_key,
+    is_system = EXCLUDED.is_system,
+    is_active = EXCLUDED.is_active,
+    updated_at = CURRENT_TIMESTAMP;
+
+UPDATE users u
+SET role_id = r.id
+FROM roles r
+WHERE u.role = r.template_key
+  AND (u.role_id IS NULL OR u.role_id <> r.id);
+
+CREATE TABLE IF NOT EXISTS staff_profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    full_name VARCHAR(120),
+    phone VARCHAR(30),
+    hire_date DATE,
+    address TEXT,
+    emergency_contact_name VARCHAR(120),
+    emergency_contact_phone VARCHAR(30),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO staff_profiles (user_id)
+SELECT id
+FROM users
+ON CONFLICT (user_id) DO NOTHING;
+
+CREATE INDEX IF NOT EXISTS idx_users_role_id ON users(role_id);
+CREATE INDEX IF NOT EXISTS idx_roles_template_key ON roles(template_key, is_active);
+
+-- Settings table for configurable options
+CREATE TABLE IF NOT EXISTS settings (
+    key VARCHAR(50) PRIMARY KEY,
+    value TEXT NOT NULL,
+    description TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Insert default settings
+INSERT INTO settings (key, value, description) VALUES
+    ('void_time_limit_minutes', '20', 'Time limit in minutes for non-admin users to void sales'),
+    ('inventory_restore_on_void', 'true', 'Whether to restore inventory when a sale is voided')
+ON CONFLICT (key) DO NOTHING;
+
+-- Add void-related columns to sales table if they don't exist
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'completed' CHECK (status IN ('completed', 'voided'));
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS voided_by INTEGER REFERENCES users(id);
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS voided_at TIMESTAMP;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS void_reason TEXT;

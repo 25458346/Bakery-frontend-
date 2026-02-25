@@ -27,6 +27,43 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
+router.get('/low-stock', authenticateToken, async (req, res) => {
+  try {
+    const locationId = await getTargetLocationId(req, query);
+    const thresholdOverride = parseInt(req.query.threshold, 10);
+
+    const ruleResult = await query(
+      `SELECT threshold FROM alert_rules
+       WHERE location_id = $1 AND event_type = 'low_stock' AND enabled = true
+       ORDER BY updated_at DESC LIMIT 1`,
+      [locationId]
+    );
+    const threshold = thresholdOverride > 0
+      ? thresholdOverride
+      : Number(ruleResult.rows[0]?.threshold || 5);
+
+    const result = await query(
+      `SELECT i.product_id as id, p.name, p.unit, i.quantity as current,
+              $2 as threshold,
+              CASE
+                WHEN i.quantity = 0 THEN 'critical'
+                WHEN i.quantity <= FLOOR($2 / 2) THEN 'high'
+                ELSE 'medium'
+              END as severity
+       FROM inventory i
+       JOIN products p ON i.product_id = p.id
+       WHERE i.location_id = $1 AND i.quantity < $2
+       ORDER BY i.quantity ASC`,
+      [locationId, threshold]
+    );
+
+    res.json({ threshold, items: result.rows });
+  } catch (err) {
+    console.error('Low stock check error:', err);
+    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+  }
+});
+
 
 router.post(
   '/',
@@ -79,20 +116,29 @@ router.put(
 
     try {
       const locationId = await getTargetLocationId(req, query);
+      
+      const currentResult = await query(
+        'SELECT quantity FROM inventory WHERE product_id = $1 AND location_id = $2',
+        [productId, locationId]
+      );
+      const oldQuantity = currentResult.rows[0]?.quantity || 0;
+      const newQuantity = parseInt(quantity, 10);
+      const delta = newQuantity - oldQuantity;
+      
       const result = await query(
         `INSERT INTO inventory (product_id, location_id, quantity, source, last_updated)
          VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
          ON CONFLICT (product_id, location_id)
          DO UPDATE SET quantity = $3, source = $4, last_updated = CURRENT_TIMESTAMP
          RETURNING *`,
-        [productId, locationId, quantity, source]
+        [productId, locationId, newQuantity, source]
       );
 
       await query(
         `INSERT INTO inventory_movements
          (location_id, product_id, movement_type, quantity_change, source, reference_type, created_by, metadata)
          VALUES ($1, $2, 'manual_adjustment', $3, $4, 'manual', $5, $6)`,
-        [locationId, productId, quantity, source, req.user.id, JSON.stringify({ absolute_quantity: quantity })]
+        [locationId, productId, delta, source, req.user.id, JSON.stringify({ old_quantity: oldQuantity, new_quantity: newQuantity, delta })]
       );
 
       await query(
@@ -115,6 +161,44 @@ router.put(
   }
 );
 
+router.delete(
+  '/:id',
+  authenticateToken,
+  authorizeRoles('admin', 'manager'),
+  async (req, res) => {
+    try {
+      const locationId = await getTargetLocationId(req, query);
+      const result = await query(
+        `DELETE FROM inventory
+         WHERE id = $1 AND location_id = $2
+         RETURNING *`,
+        [req.params.id, locationId]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'Inventory item not found' });
+      }
+
+      await query(
+        `INSERT INTO activity_log (user_id, location_id, activity_type, description, metadata)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [
+          req.user.id,
+          locationId,
+          'inventory_deleted',
+          `Deleted inventory item ${req.params.id}`,
+          JSON.stringify({ inventory_id: req.params.id, product_id: result.rows[0].product_id }),
+        ]
+      );
+
+      res.json({ message: 'Inventory item deleted successfully' });
+    } catch (err) {
+      console.error('Delete inventory error:', err);
+      res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+    }
+  }
+);
+
 router.post(
   '/batches',
   authenticateToken,
@@ -132,6 +216,14 @@ router.post(
     const { items, notes } = req.body;
     const retryCount = Number(req.headers['x-retry-count'] || 0);
     const idempotencyKey = req.headers['x-idempotency-key'];
+
+    // Managers can only add baked items to batches
+    if (req.user.role === 'manager') {
+      const hasPurchasedItems = items.some(item => item.source === 'purchased');
+      if (hasPurchasedItems) {
+        return res.status(403).json({ error: 'Managers can only add baked items to batches. Purchased items are managed by admin.' });
+      }
+    }
 
     try {
       const locationId = await getTargetLocationId(req, query);
@@ -245,12 +337,13 @@ router.get('/batches', authenticateToken, async (req, res) => {
 
 router.get('/batches/:id', authenticateToken, async (req, res) => {
   try {
+    const locationId = await getTargetLocationId(req, query);
     const batchResult = await query(
       `SELECT b.*, u.username as created_by_name
        FROM inventory_batches b
        JOIN users u ON b.created_by = u.id
-       WHERE b.id = $1`,
-      [req.params.id]
+       WHERE b.id = $1 AND b.location_id = $2`,
+      [req.params.id, locationId]
     );
 
     if (batchResult.rows.length === 0) {
@@ -260,9 +353,10 @@ router.get('/batches/:id', authenticateToken, async (req, res) => {
     const itemsResult = await query(
       `SELECT bi.*, p.name as product_name, p.unit
        FROM batch_items bi
+       JOIN inventory_batches b ON b.id = bi.batch_id
        JOIN products p ON bi.product_id = p.id
-       WHERE bi.batch_id = $1`,
-      [req.params.id]
+       WHERE bi.batch_id = $1 AND b.location_id = $2`,
+      [req.params.id, locationId]
     );
 
     const batch = batchResult.rows[0];

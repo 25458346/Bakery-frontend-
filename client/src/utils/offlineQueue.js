@@ -3,6 +3,8 @@ const DB_VERSION = 1;
 const OPS_STORE = 'operations';
 const HISTORY_STORE = 'history';
 
+let isFlushing = false;
+
 function openDb() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -93,69 +95,79 @@ export async function getQueueSize() {
 }
 
 export async function flushQueue(api) {
-  if (!navigator.onLine) {
-    const queued = await getQueueSize();
-    return { synced: 0, failed: queued };
+  if (isFlushing) {
+    return { synced: 0, failed: 0, message: 'Already flushing' };
   }
-
-  const queue = await listQueuedOperations();
-  if (!queue.length) return { synced: 0, failed: 0 };
-
-  let synced = 0;
-  let failed = 0;
-
-  for (const op of queue) {
-    try {
-      await api.request({
-        url: op.url,
-        method: op.method,
-        data: op.data,
-        headers: {
-          ...(op.headers || {}),
-          'X-Idempotency-Key': op.idempotencyKey,
-          'X-Queued-Request': 'true',
-          'X-Retry-Count': String(op.retries || 0),
-        },
-      });
-
-      const db = await openDb();
-      const tx = db.transaction(OPS_STORE, 'readwrite');
-      tx.objectStore(OPS_STORE).delete(op.id);
-      await txPromise(tx);
-      db.close();
-
-      synced += 1;
-      await appendHistory({
-        id: `${op.id}-synced-${Date.now()}`,
-        operation_id: op.id,
-        status: 'synced',
-        message: `Synced ${op.method?.toUpperCase() || 'REQUEST'} ${op.url}`,
-        created_at: new Date().toISOString(),
-      });
-    } catch (error) {
-      failed += 1;
-      const retries = (op.retries || 0) + 1;
-      const db = await openDb();
-      const tx = db.transaction(OPS_STORE, 'readwrite');
-      if (retries >= 5) {
-        tx.objectStore(OPS_STORE).delete(op.id);
-      } else {
-        tx.objectStore(OPS_STORE).put({ ...op, retries, last_error: error.message || 'Sync failed' });
-      }
-      await txPromise(tx);
-      db.close();
-
-      await appendHistory({
-        id: `${op.id}-failed-${Date.now()}`,
-        operation_id: op.id,
-        status: retries >= 5 ? 'conflict' : 'retrying',
-        message: `${error.message || 'Sync failed'}${retries >= 5 ? ' (moved to conflict log)' : ''}`,
-        created_at: new Date().toISOString(),
-      });
+  
+  isFlushing = true;
+  
+  try {
+    if (!navigator.onLine) {
+      const queued = await getQueueSize();
+      return { synced: 0, failed: queued };
     }
-  }
 
-  return { synced, failed };
+    const queue = await listQueuedOperations();
+    if (!queue.length) return { synced: 0, failed: 0 };
+
+    let synced = 0;
+    let failed = 0;
+
+    for (const op of queue) {
+      try {
+        await api.request({
+          url: op.url,
+          method: op.method,
+          data: op.data,
+          headers: {
+            ...(op.headers || {}),
+            'X-Idempotency-Key': op.idempotencyKey,
+            'X-Queued-Request': 'true',
+            'X-Retry-Count': String(op.retries || 0),
+          },
+        });
+
+        const db = await openDb();
+        const tx = db.transaction(OPS_STORE, 'readwrite');
+        tx.objectStore(OPS_STORE).delete(op.id);
+        await txPromise(tx);
+        db.close();
+
+        synced += 1;
+        await appendHistory({
+          id: `${op.id}-synced-${Date.now()}`,
+          operation_id: op.id,
+          status: 'synced',
+          message: `Synced ${op.method?.toUpperCase() || 'REQUEST'} ${op.url}`,
+          created_at: new Date().toISOString(),
+        });
+      } catch (error) {
+        failed += 1;
+        const retries = (op.retries || 0) + 1;
+        const db = await openDb();
+        const tx = db.transaction(OPS_STORE, 'readwrite');
+        if (retries >= 5) {
+          tx.objectStore(OPS_STORE).delete(op.id);
+        } else {
+          tx.objectStore(OPS_STORE).put({ ...op, retries, last_error: error.message || 'Sync failed' });
+        }
+        await txPromise(tx);
+        db.close();
+
+        await appendHistory({
+          id: `${op.id}-failed-${Date.now()}`,
+          operation_id: op.id,
+          status: retries >= 5 ? 'conflict' : 'retrying',
+          message: `${error.message || 'Sync failed'}${retries >= 5 ? ' (moved to conflict log)' : ''}`,
+          created_at: new Date().toISOString(),
+        });
+      }
+    }
+
+    return { synced, failed };
+  } finally {
+    isFlushing = false;
+  }
 }
 
 export async function retryOperation(operationId) {

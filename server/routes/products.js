@@ -56,14 +56,19 @@ router.post('/',
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { name, category_id, price, cost, unit } = req.body;
+    const { name, category_id, price, cost, unit, source } = req.body;
+
+    // Validate source if provided
+    if (source && !['baked', 'purchased'].includes(source)) {
+      return res.status(400).json({ error: 'Source must be either "baked" or "purchased"' });
+    }
 
     try {
       const result = await query(
-        `INSERT INTO products (name, category_id, price, cost, unit) 
-         VALUES ($1, $2, $3, $4, $5) 
+        `INSERT INTO products (name, category_id, price, cost, unit, source) 
+         VALUES ($1, $2, $3, $4, $5, $6) 
          RETURNING *`,
-        [name, category_id || null, price, cost || null, unit || 'piece']
+        [name, category_id || null, price, cost || null, unit || 'piece', source || 'baked']
       );
 
       // Log activity
@@ -86,8 +91,13 @@ router.put('/:id',
   authenticateToken,
   authorizeRoles('admin', 'manager'),
   async (req, res) => {
-    const { name, category_id, price, cost, unit, is_active } = req.body;
+    const { name, category_id, price, cost, unit, is_active, source } = req.body;
     const { id } = req.params;
+
+    // Validate source if provided
+    if (source && !['baked', 'purchased'].includes(source)) {
+      return res.status(400).json({ error: 'Source must be either "baked" or "purchased"' });
+    }
 
     try {
       const result = await query(
@@ -98,10 +108,11 @@ router.put('/:id',
              cost = COALESCE($4, cost),
              unit = COALESCE($5, unit),
              is_active = COALESCE($6, is_active),
+             source = COALESCE($7, source),
              updated_at = CURRENT_TIMESTAMP
-         WHERE id = $7
+         WHERE id = $8
          RETURNING *`,
-        [name, category_id, price, cost, unit, is_active, id]
+        [name, category_id, price, cost, unit, is_active, source, id]
       );
 
       if (result.rows.length === 0) {

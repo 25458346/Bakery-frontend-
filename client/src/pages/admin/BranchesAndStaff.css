@@ -1,0 +1,144 @@
+/*
+ * BranchesAndStaff.css - PAGE LAYOUT ONLY
+ * FORBIDDEN: styling shared badge, pill, and row-action component classes here
+ * FORBIDDEN: any hardcoded hex value - use token variables only
+ * FORBIDDEN: !important
+ * SCOPE: .staff-management-page, .staff-table, .staff-header, .staff-card
+ */
+
+.staff-management-page {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.staff-header {
+  margin-bottom: 0;
+}
+
+.staff-title {
+  font-family: var(--font-display);
+  color: var(--color-text-primary);
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.staff-stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.staff-stat-card {
+  border: 1px solid var(--color-card-border);
+  background: var(--color-card-bg);
+}
+
+.staff-stat-icon {
+  color: var(--color-text-inverse);
+}
+
+.staff-stat-icon--success {
+  background: var(--color-success);
+}
+
+.staff-stat-icon--brand {
+  background: var(--color-brand-dark);
+}
+
+.staff-card {
+  border: 1px solid var(--color-card-border);
+  background: var(--color-card-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.staff-table-wrap {
+  overflow-x: auto;
+}
+
+.staff-table th {
+  background: var(--color-neutral-bg);
+}
+
+.staff-table td {
+  vertical-align: middle;
+}
+
+.staff-actions-cell {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.staff-system-label {
+  font-size: 0.75rem;
+  font-family: var(--font-ui);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.staff-directory-wrap {
+  padding: var(--space-md);
+}
+
+@media (max-width: 900px) {
+  .staff-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-table thead {
+    display: none;
+  }
+
+  .staff-table tbody {
+    display: grid;
+    gap: var(--space-sm);
+  }
+
+  .staff-row {
+    display: grid;
+    gap: var(--space-sm);
+    border: 1px solid var(--color-card-border);
+    border-radius: var(--radius-md);
+    background: var(--color-card-bg);
+    padding: var(--space-md);
+  }
+
+  .staff-row td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-sm);
+    border-bottom: none;
+    padding: 0;
+  }
+
+  .staff-row td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-family: var(--font-ui);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .staff-actions-cell {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 768px) {
+  .staff-title {
+    font-size: 1.45rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .staff-row {
+    padding: var(--space-sm);
+  }
+
+  .staff-row td {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

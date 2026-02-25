@@ -1,0 +1,6 @@
+respondent_id,session_id,survey_date,role,branch_id,task_id,task_completed,time_seconds,error_count,help_needed,question_id,principle_id,response_scale_1_7,free_text,release_version
+USR001,SES001,2026-02-21,cashier,101,TASK_CASHIER_CHECKOUT,1,52,0,0,CAS_Q01,P1,6,,v1.0.0
+USR001,SES001,2026-02-21,cashier,101,TASK_CASHIER_CHECKOUT,1,52,0,0,CAS_Q02,P2,7,,v1.0.0
+USR002,SES010,2026-02-21,manager,101,TASK_MANAGER_BATCH,1,185,1,0,MGR_Q08,P8,5,,v1.0.0
+USR003,SES015,2026-02-21,admin,100,TASK_ADMIN_REPORT_EXPORT,0,0,2,1,ADM_Q16,P8,3,"Export mismatch with dashboard total",v1.0.0
+

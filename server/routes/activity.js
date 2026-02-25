@@ -1,13 +1,14 @@
 import express from 'express';
 import { query } from '../db.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { getTargetLocationId } from '../utils/location.js';
 
 const router = express.Router();
 
 // Get activity log
 router.get('/', authenticateToken, async (req, res) => {
   try {
-    const locationId = req.user.location_id || req.query.location_id;
+    const locationId = await getTargetLocationId(req, query);
     const limit = parseInt(req.query.limit) || 100;
     const activityType = req.query.activity_type;
 
@@ -32,7 +33,7 @@ router.get('/', authenticateToken, async (req, res) => {
     res.json(result.rows);
   } catch (err) {
     console.error('Get activity log error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
   }
 });
 

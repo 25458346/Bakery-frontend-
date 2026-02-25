@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../api/axios';
 import { useBranch } from '../../context/BranchContext';
 import { useAuth } from '../../context/AuthContext';
@@ -17,11 +17,7 @@ export default function NotificationsPage() {
     search: ''
   });
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [user?.role]);
-
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       const [notifRes, rulesRes] = await Promise.all([
         api.get('/notifications'),
@@ -34,7 +30,11 @@ export default function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.role]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications, selectedLocationId]);
 
   const markAsRead = async (id) => {
     try {
