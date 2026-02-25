@@ -1,43 +1,36 @@
+let fixedLocationValidated = false;
+
+function resolveSingleBranchLocationId() {
+  const id = Number(process.env.SINGLE_BRANCH_LOCATION_ID);
+  if (!Number.isInteger(id) || id <= 0) {
+    const configError = new Error('SINGLE_BRANCH_LOCATION_ID must be set to a positive integer.');
+    configError.status = 500;
+    throw configError;
+  }
+  return id;
+}
+
+async function ensureFixedLocationExists(locationId, dbQuery) {
+  if (fixedLocationValidated || typeof dbQuery !== 'function') {
+    return;
+  }
+
+  const result = await dbQuery(
+    'SELECT id FROM locations WHERE id = $1 AND is_active = true',
+    [locationId]
+  );
+
+  if (result.rows.length === 0) {
+    const missingError = new Error(`Configured SINGLE_BRANCH_LOCATION_ID ${locationId} was not found as an active location.`);
+    missingError.status = 500;
+    throw missingError;
+  }
+
+  fixedLocationValidated = true;
+}
+
 export async function getTargetLocationId(req, dbQuery) {
-  const headerLocationId = req.headers['x-location-id'];
-  const queryLocationId = req.query.location_id;
-  const requestedLocationId = Number(headerLocationId || queryLocationId || req.user?.location_id || 0) || null;
-
-  if (!requestedLocationId) {
-    return null;
-  }
-
-  if (req.user?.role !== 'admin') {
-    return req.user?.location_id || requestedLocationId;
-  }
-
-  const accessResult = await dbQuery(
-    `SELECT id
-     FROM (
-       SELECT location_id AS id FROM users WHERE id = $1 AND location_id IS NOT NULL
-       UNION
-       SELECT location_id AS id FROM user_locations WHERE user_id = $1
-     ) allowed`,
-    [req.user.id]
-  ).catch(async (err) => {
-    if (String(err.message || '').includes('user_locations')) {
-      return dbQuery('SELECT location_id AS id FROM users WHERE id = $1 AND location_id IS NOT NULL', [req.user.id]);
-    }
-    throw err;
-  });
-
-  // Backward-compatible behavior: if admin has no explicit branch assignments,
-  // allow access to any requested branch (legacy single-admin setups).
-  if (accessResult.rows.length === 0) {
-    return requestedLocationId;
-  }
-
-  const hasAccess = accessResult.rows.some((row) => Number(row.id) === requestedLocationId);
-  if (!hasAccess) {
-    const forbiddenError = new Error('You do not have access to this branch');
-    forbiddenError.status = 403;
-    throw forbiddenError;
-  }
-
-  return requestedLocationId;
+  const locationId = resolveSingleBranchLocationId();
+  await ensureFixedLocationExists(locationId, dbQuery);
+  return locationId;
 }

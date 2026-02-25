@@ -1,11 +1,9 @@
 import { useMemo, useState, useEffect } from 'react';
 import api from '../../api/axios';
-import { useBranch } from '../../context/BranchContext';
 import { Plus, Edit, Trash2, DollarSign, Calendar, User, X } from 'lucide-react';
 
 const initialForm = {
   user_id: '',
-  location_id: '',
   amount: '',
   payment_date: new Date().toISOString().split('T')[0],
   payment_type: 'salary',
@@ -13,9 +11,7 @@ const initialForm = {
 };
 
 export default function StaffPaymentsPage() {
-  const { selectedLocationId } = useBranch();
   const [payments, setPayments] = useState([]);
-  const [locations, setLocations] = useState([]);
   const [staffMembers, setStaffMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -26,19 +22,17 @@ export default function StaffPaymentsPage() {
 
   useEffect(() => {
     fetchData();
-  }, [selectedLocationId]);
+  }, []);
 
   const fetchData = async () => {
     try {
-      const [paymentsRes, locationsRes, staffRes] = await Promise.all([
+      const [paymentsRes, staffRes] = await Promise.all([
         api.get('/payments'),
-        api.get('/locations'),
         api.get('/admin/users'),
       ]);
 
       setPayments(paymentsRes.data || []);
-      setLocations(locationsRes.data || []);
-      setStaffMembers((staffRes.data || []).filter((user) => ['cashier', 'manager'].includes(user.role)));
+      setStaffMembers((staffRes.data || []).filter((user) => user.role !== 'admin'));
     } catch (err) {
       console.error('Failed to fetch data:', err);
       setFeedback({ type: 'danger', message: err.response?.data?.error || 'Failed to load payments data.' });
@@ -57,7 +51,6 @@ export default function StaffPaymentsPage() {
     setEditingPayment(payment);
     setFormData({
       user_id: String(payment.user_id),
-      location_id: payment.location_id ? String(payment.location_id) : '',
       amount: String(payment.amount),
       payment_date: payment.payment_date,
       payment_type: payment.payment_type,
@@ -72,7 +65,6 @@ export default function StaffPaymentsPage() {
     const payload = {
       ...formData,
       user_id: Number(formData.user_id),
-      location_id: formData.location_id ? Number(formData.location_id) : undefined,
       amount: Number(formData.amount),
     };
 
@@ -190,7 +182,7 @@ export default function StaffPaymentsPage() {
                 <th>Staff Member</th>
                 <th>Amount</th>
                 <th>Type</th>
-                <th>Location</th>
+                <th>Branch</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -206,7 +198,7 @@ export default function StaffPaymentsPage() {
                   <td>
                     <span className="badge badge-primary">{payment.payment_type}</span>
                   </td>
-                  <td>{locations.find((l) => l.id === payment.location_id)?.name || payment.location_id || '—'}</td>
+                  <td>Main Branch</td>
                   <td style={{ display: 'flex', gap: '0.5rem' }}>
                     <button className="btn btn-sm btn-secondary" onClick={() => openEditModal(payment)}>
                       <Edit size={14} /> Edit
@@ -220,7 +212,7 @@ export default function StaffPaymentsPage() {
               {!payments.length && (
                 <tr>
                   <td colSpan={7} className="text-center" style={{ color: 'var(--text-secondary)' }}>
-                    No payments found for the selected branch.
+                    No payments found.
                   </td>
                 </tr>
               )}
@@ -234,7 +226,7 @@ export default function StaffPaymentsPage() {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>{editingPayment ? 'Edit Payment' : 'Add New Payment'}</h3>
-              <button className="close-btn" onClick={() => setShowForm(false)}>
+              <button className="close-btn" onClick={() => setShowForm(false)} aria-label="Close">
                 <X size={18} />
               </button>
             </div>
@@ -250,7 +242,7 @@ export default function StaffPaymentsPage() {
                   <option value="">Select staff member</option>
                   {staffMembers.map((staff) => (
                     <option key={staff.id} value={staff.id}>
-                      {staff.username} ({staff.role})
+                      {staff.full_name || staff.username} ({staff.role_name || staff.role})
                     </option>
                   ))}
                 </select>
@@ -294,22 +286,6 @@ export default function StaffPaymentsPage() {
                     required
                   />
                 </div>
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label">Location</label>
-                <select
-                  className="form-select"
-                  value={formData.location_id}
-                  onChange={(e) => setFormData({ ...formData, location_id: e.target.value })}
-                >
-                  <option value="">Use selected branch context</option>
-                  {locations.map((location) => (
-                    <option key={location.id} value={location.id}>
-                      {location.name}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               <div className="mb-3">

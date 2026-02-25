@@ -18,77 +18,86 @@ import ReportsPage from './pages/admin/Reports';
 import NotificationsPage from './pages/admin/Notifications';
 import SyncQueuePage from './pages/admin/SyncQueue';
 import BranchesAndStaffPage from './pages/admin/BranchesAndStaff';
+import AdminBatchTracking from './pages/admin/BatchTracking';
 
 // Manager pages
 import ManagerInventory from './pages/manager/Inventory';
 import ManagerBatches from './pages/manager/Batches';
-import ManagerProducts from './pages/admin/Products'; // Reuse admin component
+import ManagerProducts from './pages/manager/Products';
 import ManagerNotifications from './pages/admin/Notifications'; // Reuse admin component
+import ManagerDashboard from './pages/manager/Dashboard';
 
 // Cashier pages
 import CashierSales from './pages/cashier/Sales';
 import CashierHistory from './pages/cashier/History';
 
 function AppInner() {
-  useOfflineSync();
-
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          
-          {/* Admin Routes */}
-          <Route path="/admin" element={
-            <ProtectedRoute roles={['admin']}>
-              <Layout />
-            </ProtectedRoute>
-          }>
-            <Route path="dashboard" element={<AdminDashboard />} />
-            <Route path="products" element={<ProductsPage />} />
-            <Route path="inventory" element={<AdminInventory />} />
-            <Route path="sales" element={<SalesPage />} />
-            <Route path="expenses" element={<ExpensesPage />} />
-            <Route path="staff-payments" element={<StaffPaymentsPage />} />
-            <Route path="reports" element={<ReportsPage />} />
-            <Route path="notifications" element={<NotificationsPage />} />
-            <Route path="sync" element={<SyncQueuePage />} />
-            <Route path="team" element={<BranchesAndStaffPage />} />
-          </Route>
+        <OfflineSyncWrapper>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            
+            {/* Admin Routes */}
+            <Route path="/admin" element={
+              <ProtectedRoute roles={['admin']}>
+                <Layout />
+              </ProtectedRoute>
+            }>
+              <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="products" element={<ProductsPage />} />
+              <Route path="inventory" element={<AdminInventory />} />
+              <Route path="sales" element={<SalesPage />} />
+              <Route path="expenses" element={<ExpensesPage />} />
+              <Route path="staff-payments" element={<StaffPaymentsPage />} />
+              <Route path="reports" element={<ReportsPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
+              <Route path="sync" element={<SyncQueuePage />} />
+              <Route path="team" element={<BranchesAndStaffPage />} />
+              <Route path="batches" element={<AdminBatchTracking />} />
+            </Route>
 
-          {/* Manager Routes */}
-          <Route path="/manager" element={
-            <ProtectedRoute roles={['manager', 'admin']}>
-              <Layout />
-            </ProtectedRoute>
-          }>
-            <Route path="inventory" element={<ManagerInventory />} />
-            <Route path="batches" element={<ManagerBatches />} />
-            <Route path="products" element={<ManagerProducts />} />
-            <Route path="notifications" element={<ManagerNotifications />} />
-          </Route>
+            {/* Manager Routes */}
+            <Route path="/manager" element={
+              <ProtectedRoute roles={['manager', 'admin']}>
+                <Layout />
+              </ProtectedRoute>
+            }>
+              <Route path="dashboard" element={<ManagerDashboard />} />
+              <Route path="inventory" element={<ManagerInventory />} />
+              <Route path="batches" element={<ManagerBatches />} />
+              <Route path="products" element={<ManagerProducts />} />
+              <Route path="notifications" element={<ManagerNotifications />} />
+            </Route>
 
-          {/* Cashier Routes */}
-          <Route path="/cashier" element={
-            <ProtectedRoute roles={['cashier', 'admin']}>
-              <Layout />
-            </ProtectedRoute>
-          }>
-            <Route path="sales" element={<CashierSales />} />
-            <Route path="history" element={<CashierHistory />} />
-          </Route>
+            {/* Cashier Routes */}
+            <Route path="/cashier" element={
+              <ProtectedRoute roles={['cashier', 'admin']}>
+                <Layout />
+              </ProtectedRoute>
+            }>
+              <Route path="sales" element={<CashierSales />} />
+              <Route path="history" element={<CashierHistory />} />
+            </Route>
 
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/unauthorized" element={
-            <div style={{ padding: '2rem', textAlign: 'center' }}>
-              <h1>Unauthorized</h1>
-              <p>You don't have permission to access this page.</p>
-            </div>
-          } />
-        </Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/unauthorized" element={
+              <div style={{ padding: '2rem', textAlign: 'center' }}>
+                <h1>Unauthorized</h1>
+                <p>You don't have permission to access this page.</p>
+              </div>
+            } />
+          </Routes>
+        </OfflineSyncWrapper>
       </AuthProvider>
     </BrowserRouter>
   );
+}
+
+function OfflineSyncWrapper({ children }) {
+  useOfflineSync();
+  return children;
 }
 
 function App() {

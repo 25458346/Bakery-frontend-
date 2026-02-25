@@ -8,15 +8,17 @@ const api = axios.create({
   },
 });
 
+const fixedLocationId = String(import.meta.env.VITE_SINGLE_BRANCH_LOCATION_ID || '').trim();
 
 const attachLocationContext = (config) => {
-  const selectedLocationId = localStorage.getItem('selectedLocationId');
-  if (!selectedLocationId) return config;
+  if (!fixedLocationId) {
+    return config;
+  }
 
-  config.headers['X-Location-Id'] = selectedLocationId;
+  config.headers['X-Location-Id'] = fixedLocationId;
 
   if ((config.method || 'get').toLowerCase() === 'get') {
-    config.params = { ...(config.params || {}), location_id: selectedLocationId };
+    config.params = { ...(config.params || {}), location_id: fixedLocationId };
   }
 
   return config;

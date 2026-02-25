@@ -1,0 +1,262 @@
+.sync-queue-page {
+  padding: 1.5rem;
+}
+
+.sync-queue-page .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.5rem;
+}
+
+.sync-queue-page .page-header h2 {
+  margin: 0 0 0.25rem;
+}
+
+.last-sync-text {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.sync-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.sync-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--color-card-bg);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-card-border);
+}
+
+.sync-stat-card--queued .sync-stat-icon {
+  background: #FEF3C7;
+  color: #D97706;
+}
+
+.sync-stat-card--pending .sync-stat-icon {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+.sync-stat-card--history .sync-stat-icon {
+  background: #DCFCE7;
+  color: #16A34A;
+}
+
+.sync-stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sync-stat-content h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.sync-stat-content p {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.sync-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--color-card-border);
+}
+
+.sync-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.sync-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.sync-tab--active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+.sync-content .card-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.queued-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.queued-item {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--color-card-border);
+}
+
+.queued-item:last-child {
+  border-bottom: none;
+}
+
+.queued-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
+.operation-type {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.method-badge {
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.method-badge--post {
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+
+.method-badge--put {
+  background: #FEF3C7;
+  color: #D97706;
+}
+
+.method-badge--delete {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+.type-label {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.queued-retries {
+  font-size: 0.75rem;
+  color: #D97706;
+  font-weight: 500;
+}
+
+.queued-item-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.queued-id {
+  font-family: monospace;
+}
+
+.queued-error {
+  margin-top: 0.25rem;
+  padding: 0.375rem;
+  background: #FEE2E2;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #DC2626;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2rem;
+  color: var(--color-text-secondary);
+}
+
+.empty-state p {
+  margin: 0.5rem 0 0;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.badge-success {
+  background: #DCFCE7;
+  color: #16A34A;
+}
+
+.badge-warning {
+  background: #FEF3C7;
+  color: #D97706;
+}
+
+.badge-danger {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+.badge-info {
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+
+.badge-secondary {
+  background: #F3F4F6;
+  color: #6B7280;
+}
+
+.text-success {
+  color: #16A34A !important;
+}
+
+.text-capitalize {
+  text-transform: capitalize;
+}

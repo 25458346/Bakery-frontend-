@@ -1,0 +1,12 @@
+principle_id,principle_name,threshold_critical,threshold_warning,threshold_good,threshold_strong,owner
+P1,Role clarity,65,75,85,100,Design Lead
+P2,Workflow fit,65,75,85,100,Product Manager
+P3,Status visibility,65,75,85,100,Frontend Lead
+P4,Error prevention,65,75,85,100,Frontend Lead
+P5,Recovery control,65,75,85,100,UX Research
+P6,Consistency,65,75,85,100,Design System
+P7,Cognitive load,65,75,85,100,UX Research
+P8,Data trust,65,75,85,100,Backend + UX
+P9,Efficiency,65,75,85,100,Engineering Manager
+P10,Accessibility,65,75,85,100,QA + UX
+

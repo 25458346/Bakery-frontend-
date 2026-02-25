@@ -1,0 +1,25 @@
+.type-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--type-badge-border);
+  background-color: var(--type-badge-bg);
+  color: var(--type-badge-text);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.type-badge--sm {
+  font-size: 0.6875rem;
+  padding: 0.24rem 0.54rem;
+}
+
+.type-badge--md {
+  font-size: 0.75rem;
+  padding: 0.3rem 0.62rem;
+}
+

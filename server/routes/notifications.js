@@ -12,7 +12,7 @@ router.get('/rules', authenticateToken, authorizeRoles('admin'), async (req, res
     res.json(result.rows);
   } catch (err) {
     console.error('Get alert rules error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
   }
 });
 
@@ -31,21 +31,22 @@ router.post('/rules', authenticateToken, authorizeRoles('admin'), async (req, re
     res.status(201).json(result.rows[0]);
   } catch (err) {
     console.error('Create alert rule error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
   }
 });
 
 router.put('/rules/:id', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
+    const locationId = await getTargetLocationId(req, query);
     const { threshold, enabled } = req.body;
     const result = await query(
       `UPDATE alert_rules
        SET threshold = COALESCE($1, threshold),
            enabled = COALESCE($2, enabled),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $3
+       WHERE id = $3 AND location_id = $4
        RETURNING *`,
-      [threshold, enabled, req.params.id]
+      [threshold, enabled, req.params.id, locationId]
     );
 
     if (result.rows.length === 0) {
@@ -55,7 +56,7 @@ router.put('/rules/:id', authenticateToken, authorizeRoles('admin'), async (req,
     res.json(result.rows[0]);
   } catch (err) {
     console.error('Update alert rule error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
   }
 });
 

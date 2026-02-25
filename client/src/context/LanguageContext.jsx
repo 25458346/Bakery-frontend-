@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 
 const LanguageContext = createContext(null);
 
@@ -9,6 +9,11 @@ const translations = {
     signingIn: 'Signing in...',
     username: 'Username',
     password: 'Password',
+    staffPortal: 'Staff Portal',
+    staffEdition: 'Sweet v1.0',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    loginInvalidCredentials: "We didn't recognize that username or password. Please try again.",
     demo: 'Demo credentials:',
     branch: 'Branch',
   },
@@ -32,9 +37,7 @@ export function LanguageProvider({ children }) {
   };
 
   const t = (key) => translations[language]?.[key] || translations.en[key] || key;
-
-  const value = useMemo(() => ({ language, setLang, t }), [language]);
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return <LanguageContext.Provider value={{ language, setLang, t }}>{children}</LanguageContext.Provider>;
 }
 
 export function useLanguage() {

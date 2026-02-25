@@ -1,21 +1,51 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState } from 'react';
 import api from '../api/axios';
 
 const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+export { AuthContext };
 
-  useEffect(() => {
+function isTokenValid(token) {
+  if (!token) return false;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload.exp) return true;
+    // exp is seconds since epoch; give a 10-second grace window
+    return payload.exp * 1000 > Date.now() - 10_000;
+  } catch {
+    return false;
+  }
+}
+
+function clearAuthStorage() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+}
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(() => {
     const token = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
-    
-    if (token && savedUser) {
-      setUser(JSON.parse(savedUser));
+
+    if (!token || !savedUser) {
+      return null;
     }
-    setLoading(false);
-  }, []);
+
+    if (!isTokenValid(token)) {
+      clearAuthStorage();
+      return null;
+    }
+
+    try {
+      return JSON.parse(savedUser);
+    } catch {
+      clearAuthStorage();
+      return null;
+    }
+  });
+  const [loading] = useState(false);
 
   const login = async (username, password) => {
     const response = await api.post('/auth/login', { username, password });

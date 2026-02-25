@@ -1,17 +1,30 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
 import { body, validationResult } from 'express-validator';
 import { query } from '../db.js';
-import { authenticateToken } from '../middleware/auth.js';
+import { authenticateToken, authorizeRoles } from '../middleware/auth.js';
+import { getTargetLocationId } from '../utils/location.js';
 
 const router = express.Router();
 
+// Rate limiting for login - 5 attempts per 15 minutes
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // 5 attempts
+  message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Register new user
 router.post('/register',
+  authenticateToken,
+  authorizeRoles('admin'),
   body('username').trim().isLength({ min: 3 }).escape(),
   body('email').isEmail().normalizeEmail(),
-  body('password').isLength({ min: 6 }),
+  body('password').isLength({ min: 8 }).matches(/[A-Za-z]/).matches(/[0-9]/).matches(/[^A-Za-z0-9]/),
   body('role').isIn(['admin', 'manager', 'cashier']),
   async (req, res) => {
     const errors = validationResult(req);
@@ -19,9 +32,11 @@ router.post('/register',
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { username, email, password, role, location_id } = req.body;
+    const { username, email, password, role } = req.body;
 
     try {
+      const locationId = await getTargetLocationId(req, query);
+
       // Check if user exists
       const userCheck = await query(
         'SELECT id FROM users WHERE username = $1 OR email = $2',
@@ -34,19 +49,38 @@ router.post('/register',
 
       // Hash password
       const password_hash = await bcrypt.hash(password, 10);
+      const roleLookup = await query(
+        `SELECT id, template_key
+         FROM roles
+         WHERE template_key = $1 AND is_active = true
+         ORDER BY is_system DESC, id ASC
+         LIMIT 1`,
+        [role]
+      );
+
+      const roleId = roleLookup.rows[0]?.id || null;
 
       // Insert user
       const result = await query(
-        `INSERT INTO users (username, email, password_hash, role, location_id) 
-         VALUES ($1, $2, $3, $4, $5) RETURNING id, username, email, role, location_id`,
-        [username, email, password_hash, role, location_id || null]
+        `INSERT INTO users (username, email, password_hash, role, role_id, location_id) 
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id, username, email, role, role_id, location_id`,
+        [username, email, password_hash, role, roleId, locationId]
       );
 
-      const user = result.rows[0];
+      const created = result.rows[0];
+      const userDetails = await query(
+        `SELECT u.id, u.username, u.email, u.role, u.role_id, u.location_id, r.name AS role_name
+         FROM users u
+         LEFT JOIN roles r ON r.id = u.role_id
+         WHERE u.id = $1`,
+        [created.id]
+      );
+      const user = userDetails.rows[0];
 
       // Generate token
       const token = jwt.sign(
-        { id: user.id, username: user.username, role: user.role, location_id: user.location_id },
+        { id: user.id, username: user.username, role: user.role, role_id: user.role_id, location_id: user.location_id },
         process.env.JWT_SECRET,
         { expiresIn: '24h' }
       );
@@ -66,7 +100,7 @@ router.post('/register',
 );
 
 // Login
-router.post('/login',
+router.post('/login', loginLimiter,
   body('username').trim().escape(),
   body('password').exists(),
   async (req, res) => {
@@ -79,7 +113,10 @@ router.post('/login',
 
     try {
       const result = await query(
-        'SELECT * FROM users WHERE username = $1 AND is_active = true',
+        `SELECT u.*, r.name AS role_name
+         FROM users u
+         LEFT JOIN roles r ON r.id = u.role_id
+         WHERE u.username = $1 AND u.is_active = true`,
         [username]
       );
 
@@ -97,7 +134,14 @@ router.post('/login',
 
       // Generate token
       const token = jwt.sign(
-        { id: user.id, username: user.username, role: user.role, location_id: user.location_id },
+        {
+          id: user.id,
+          username: user.username,
+          role: user.role,
+          role_id: user.role_id,
+          role_name: user.role_name || null,
+          location_id: user.location_id,
+        },
         process.env.JWT_SECRET,
         { expiresIn: '24h' }
       );
@@ -123,7 +167,18 @@ router.post('/login',
 router.get('/me', authenticateToken, async (req, res) => {
   try {
     const result = await query(
-      'SELECT id, username, email, role, location_id, created_at FROM users WHERE id = $1',
+      `SELECT
+         u.id,
+         u.username,
+         u.email,
+         u.role,
+         u.role_id,
+         r.name AS role_name,
+         u.location_id,
+         u.created_at
+       FROM users u
+       LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.id = $1`,
       [req.user.id]
     );
 

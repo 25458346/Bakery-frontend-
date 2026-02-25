@@ -2,48 +2,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getTargetLocationId } from './location.js';
 
-test('non-admin always uses own location', async () => {
+test('always returns configured fixed branch id', async () => {
+  const original = process.env.SINGLE_BRANCH_LOCATION_ID;
+  process.env.SINGLE_BRANCH_LOCATION_ID = '7';
+
   const req = {
     headers: { 'x-location-id': '99' },
     query: { location_id: '88' },
     user: { id: 2, role: 'manager', location_id: 5 },
   };
 
-  const locationId = await getTargetLocationId(req, async () => ({ rows: [] }));
-  assert.equal(locationId, 5);
+  const locationId = await getTargetLocationId(req, async () => ({ rows: [{ id: 7 }] }));
+  assert.equal(locationId, 7);
+
+  if (original === undefined) {
+    delete process.env.SINGLE_BRANCH_LOCATION_ID;
+  } else {
+    process.env.SINGLE_BRANCH_LOCATION_ID = original;
+  }
 });
 
-test('admin allowed location passes', async () => {
-  const req = {
-    headers: { 'x-location-id': '3' },
-    query: {},
-    user: { id: 1, role: 'admin', location_id: 1 },
-  };
+test('throws 500 when SINGLE_BRANCH_LOCATION_ID is missing', async () => {
+  const original = process.env.SINGLE_BRANCH_LOCATION_ID;
+  delete process.env.SINGLE_BRANCH_LOCATION_ID;
 
-  const locationId = await getTargetLocationId(req, async () => ({ rows: [{ id: 3 }] }));
-  assert.equal(locationId, 3);
-});
-
-test('admin with no explicit assignments can access requested location', async () => {
-  const req = {
-    headers: { 'x-location-id': '9' },
-    query: {},
-    user: { id: 1, role: 'admin', location_id: null },
-  };
-
-  const locationId = await getTargetLocationId(req, async () => ({ rows: [] }));
-  assert.equal(locationId, 9);
-});
-
-test('admin forbidden location throws 403 when assignments exist', async () => {
-  const req = {
-    headers: { 'x-location-id': '9' },
-    query: {},
-    user: { id: 1, role: 'admin', location_id: 1 },
-  };
-
-  await assert.rejects(() => getTargetLocationId(req, async () => ({ rows: [{ id: 2 }, { id: 3 }] })), (err) => {
-    assert.equal(err.status, 403);
+  await assert.rejects(() => getTargetLocationId({ headers: {}, query: {}, user: { id: 1 } }, async () => ({ rows: [] })), (err) => {
+    assert.equal(err.status, 500);
     return true;
   });
+
+  if (original === undefined) {
+    delete process.env.SINGLE_BRANCH_LOCATION_ID;
+  } else {
+    process.env.SINGLE_BRANCH_LOCATION_ID = original;
+  }
 });
